@@ -1,0 +1,94 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isAdmin() {
+      return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+    function membership(group) {
+      return get(/databases/$(database)/documents/memberships/$(request.auth.uid + '_' + group)).data;
+    }
+    function approvedIn(group) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/memberships/$(request.auth.uid + '_' + group))
+        && membership(group).status == 'approved';
+    }
+    function trip(id) {
+      return get(/databases/$(database)/documents/trips/$(id)).data;
+    }
+    function text(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
+
+    // Admins are added by hand in the Firebase console. The app can never create one.
+    match /admins/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow list, write: if false;
+    }
+
+    // Everyone can read trips; only admins change them.
+    match /trips/{id} {
+      allow read: if true;
+      allow delete: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.group in ['hike', 'bike']
+        && request.resource.data.status in ['planned', 'past']
+        && text(request.resource.data.title, 1, 120)
+        && text(request.resource.data.summary, 0, 4000)
+        && !('people' in request.resource.data);
+    }
+
+    // Who went on a trip: only approved members of either group and admins.
+    match /tripPeople/{id} {
+      allow read: if isAdmin() || approvedIn('hike') || approvedIn('bike');
+      allow delete: if isAdmin();
+      allow create, update: if isAdmin() && text(request.resource.data.names, 0, 1000);
+    }
+
+    // A request to join. The document id is "<uid>_<group>", so one per person and group.
+    match /memberships/{id} {
+      allow read: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid', 'group', 'name', 'email', 'emailVerified', 'experience', 'message', 'tripId', 'status', 'reply', 'requestedAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.group in ['hike', 'bike']
+        && id == request.auth.uid + '_' + request.resource.data.group
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.emailVerified == request.auth.token.email_verified
+        && text(request.resource.data.name, 1, 80)
+        && text(request.resource.data.experience, 0, 40)
+        && text(request.resource.data.message, 0, 2000)
+        && text(request.resource.data.tripId, 0, 80)
+        && request.resource.data.status == 'pending'
+        && request.resource.data.reply == ''
+        && request.resource.data.requestedAt == request.time;
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reply'])
+        && request.resource.data.status in ['pending', 'approved', 'declined']
+        && text(request.resource.data.reply, 0, 1000);
+      // People can withdraw or leave, but cannot delete a declined request to ask again.
+      allow delete: if isAdmin()
+        || (signedIn() && resource.data.uid == request.auth.uid && resource.data.status != 'declined');
+    }
+
+    // Comments are written by approved members on past trips and stay hidden until approved.
+    match /comments/{id} {
+      allow read: if resource.data.status == 'approved'
+        || (signedIn() && resource.data.uid == request.auth.uid)
+        || isAdmin();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid', 'tripId', 'group', 'name', 'text', 'status', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time
+        && text(request.resource.data.text, 1, 3000)
+        && membership(request.resource.data.group).status == 'approved'
+        && membership(request.resource.data.group).name == request.resource.data.name
+        && trip(request.resource.data.tripId).group == request.resource.data.group
+        && trip(request.resource.data.tripId).status == 'past';
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status in ['approved', 'declined'];
+      allow delete: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+    }
+  }
+}
