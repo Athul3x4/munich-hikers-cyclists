@@ -9,7 +9,14 @@ export const site = {
 
 // Web settings from Firebase console > Project settings > Your apps. They are meant to be public;
 // firestore.rules decides who can read and change what.
-export const firebaseConfig = null;
+export const firebaseConfig = {
+  apiKey: 'AIzaSyCntKw-XJv4k-nmD0gQ0A4CnxBOqx1AADw',
+  authDomain: 'munich-hikers-cyclists.firebaseapp.com',
+  projectId: 'munich-hikers-cyclists',
+  storageBucket: 'munich-hikers-cyclists.firebasestorage.app',
+  messagingSenderId: '104430157337',
+  appId: '1:104430157337:web:45c42e6a1a64f01d3cb488',
+};
 
 // true shows sample data and never contacts Firebase.
 export const forceDemo = false;
