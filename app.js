@@ -189,7 +189,7 @@ function authBox(why) {
 const STATUS = { pending: 'Waiting for an answer', approved: 'Member', declined: 'Not accepted' };
 const memberCards = () => mine.map(m => html`<article class="note"><header><strong>${GROUPS[m.group].tab} group</strong> <span class="tag ${m.status}">${STATUS[m.status]}</span></header>
   ${m.reply && html`<p>Reply from the organisers: ${m.reply}</p>`}
-  ${m.status !== 'declined' && html`<button class="link" data-act="leave" data-id="${m.id}" data-sure="${m.status === 'approved' ? 'Leave the group?' : 'Withdraw it?'}">${m.status === 'approved' ? 'Leave group' : 'Withdraw request'}</button>`}</article>`);
+  ${m.status !== 'declined' && !user.admin && html`<button class="link" data-act="leave" data-id="${m.id}" data-sure="${m.status === 'approved' ? 'Leave the group?' : 'Withdraw it?'}">${m.status === 'approved' ? 'Leave group' : 'Withdraw request'}</button>`}</article>`);
 
 async function joinPage(tripId) {
   const plans = (await loadTrips()).filter(t => t.status === 'planned').sort(byDate(1));
@@ -243,7 +243,7 @@ async function adminPage() {
       ${all.some(m => m.status === 'declined') && html`<h2>Declined requests</h2><ul class="rows">${all.filter(m => m.status === 'declined').map(m => html`<li><span><strong>${m.name}</strong> <span class="chip ${m.group}">${GROUPS[m.group].tab}</span><br><span class="help">${m.email}</span></span>
           <button class="link" data-act="approveMember" data-id="${m.id}">Approve after all</button></li>`)}</ul>`}`,
     trips: () => ui.edit !== null ? tripForm(list.find(t => t.id === ui.edit), names) : html`<p><button class="btn" data-act="edit" data-id="">Add a trip</button></p>
-      ${!list.length && html`<label for="import">Or load your trip file (trips.json)</label><input id="import" type="file" accept=".json,application/json">`}
+      ${!list.length && html`<label for="import">Or load your trip file (trips.json)</label><input id="import" type="file">`}
       <ul class="rows">${[...list].sort(byDate(-1)).map(t => html`<li><span><a href="#trip-${t.id}"><strong>${t.title}</strong></a> <span class="chip ${t.group}">${GROUPS[t.group].tab}</span><br>
         <span class="help">${dates(t)}, ${t.status === 'past' ? 'past trip' : 'planned'}${t.status === 'planned' && t.endDate && t.endDate < todayISO() ? '. The date has passed, so mark it as done to collect insights.' : ''}</span></span>
         <span class="acts">${t.status === 'planned' && html`<button class="link" data-act="done" data-id="${t.id}">Mark as done</button>`}<button class="link" data-act="edit" data-id="${t.id}">Edit</button></span></li>`)}</ul>`,
@@ -294,11 +294,22 @@ async function render(focus) {
   if (focus) { scrollTo(0, 0); $('#main').focus({ preventScroll: true }); }
 }
 
+// Admins always belong to both groups, so they can also write insights and appear in the member lists.
+async function joinAllGroups(u) {
+  const missing = Object.keys(GROUPS).filter(g => !isMember(g));
+  if (!missing.length || (!store.demo && !navigator.onLine)) return;
+  const fresh = missing.filter(g => !mine.some(m => m.group === g));
+  if (fresh.length) await store.requestMembership(fresh, { name: u.name.slice(0, 80), experience: '', message: '', tripId: '' });
+  for (const g of missing) await store.setMembership(`${u.uid}_${g}`, 'approved', '');
+  mine = await store.myMemberships(u.uid);
+}
+
 async function refreshUser(u) {
   user = u; mine = []; waiting = 0;
   if (u) try {
     mine = await store.myMemberships(u.uid);
     if (u.admin) {
+      await joinAllGroups(u);
       const [a, c] = await Promise.all([store.allMemberships(), store.pendingComments()]);
       waiting = a.filter(m => m.status === 'pending').length + c.length;
     }
