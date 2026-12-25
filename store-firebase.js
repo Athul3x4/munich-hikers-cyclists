@@ -74,6 +74,30 @@ export function createStore(config) {
       const d = await fb.getDoc(ref('tripPeople', id));
       return d.exists() ? d.data().names : '';
     },
+    pendingParts: () => find('participations', ['status', 'pending']),
+    async parts(tripId, uid) {
+      const [ok, own] = await Promise.all([find('participations', ['tripId', tripId], ['status', 'approved']), find('participations', ['tripId', tripId], ['uid', uid])]);
+      return { going: ok, own: own[0] };
+    },
+    askTrip: p => fb.setDoc(ref('participations', `${p.tripId}_${p.uid}`), { ...p, status: 'pending', requestedAt: fb.serverTimestamp() }),
+    setPart: (id, status) => fb.updateDoc(ref('participations', id), { status }),
+    deletePart: id => fb.deleteDoc(ref('participations', id)),
+    admins: () => find('admins'),
+    addAdmin: (uid, { name, email }) => fb.setDoc(ref('admins', uid), { name, email }),
+    removeAdmin: uid => fb.deleteDoc(ref('admins', uid)),
+    photos: tripId => find('photos', ['tripId', tripId]),
+    async photoFile(id) { const d = await fb.getDoc(ref('photoFiles', id)); return d.exists() ? d.data().data : ''; },
+    async addPhoto({ data, ...p }) {
+      const batch = fb.writeBatch(db), id = fb.doc(col('photos')).id;
+      batch.set(ref('photos', id), { ...p, createdAt: fb.serverTimestamp() });
+      batch.set(ref('photoFiles', id), { uid: p.uid, data });
+      await batch.commit();
+    },
+    async deletePhoto(id) {
+      const batch = fb.writeBatch(db);
+      batch.delete(ref('photos', id)); batch.delete(ref('photoFiles', id));
+      await batch.commit();
+    },
     // Names live in their own document, because trips are public and names are not.
     async saveTrip(id, trip, people) {
       const batch = fb.writeBatch(db), key = id || fb.doc(col('trips')).id;
@@ -98,6 +122,8 @@ export function createStore(config) {
         linked.slice(i, i + 400).forEach(c => batch.delete(ref('comments', c.id)));
         await batch.commit();
       }
+      for (const p of await find('photos', ['tripId', id])) await this.deletePhoto(p.id);
+      for (const p of await find('participations', ['tripId', id])) await this.deletePart(p.id);
       await fb.deleteDoc(ref('tripPeople', id));
       await fb.deleteDoc(ref('trips', id));
     },

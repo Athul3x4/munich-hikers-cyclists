@@ -6,6 +6,7 @@ with Firebase for sign-in and data (project `munich-hikers-cyclists`). There is 
 - `config.js`: name, plan year, legal links and Firebase web settings
 - `app.js`, `styles.css`, `scenes.js`: pages and look
 - `firestore.rules`: who can do what. After a change, publish it in the Firebase console under Firestore > Rules
-- Admins are documents in the Firestore collection `admins`, named after the person's user ID (shown on their Account page)
+- Admins add other admins under Admin > Members. They are stored in the Firestore collection `admins`, named after the person's user ID
+- Photos are shrunk in the browser and kept in Firestore (`photos` for previews, `photoFiles` for the large pictures), because Firebase Storage needs a paid plan
 
 The trip file with people's names is private and does not belong in this public repository.

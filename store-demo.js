@@ -11,6 +11,8 @@ let comments = [
 ];
 const m = (uid, group, name, status, experience, message, tripId, ago, reply = '') =>
   ({ id: `${uid}_${group}`, uid, group, name, email: `${uid}@example.com`, emailVerified: uid !== 'paul', status, experience, message, tripId, reply, requestedAt: now - ago * day });
+let photos = [], parts = [];
+let admins = [{ id: 'admin', name: 'Sample admin', email: 'admin@example.com' }];
 let memberships = [
   m('member', 'hike', 'Sample member', 'approved', 'Regular', '', '', 400),
   m('member', 'bike', 'Sample member', 'approved', 'Regular', '', '', 400),
@@ -27,12 +29,13 @@ const personas = {
 export function createStore() {
   let cb = () => {}, who = 'visitor', n = 0;
   const copy = async list => structuredClone(list);
-  const become = async p => { who = p; await cb(personas[p]); };
+  const become = async p => { who = p; await cb(current()); };
+  const current = () => personas[who] && { ...personas[who], admin: admins.some(a => a.id === who) };
   return {
     demo: true,
     get persona() { return who; },
     become,
-    watchUser(f) { cb = f; f(personas[who]); },
+    watchUser(f) { cb = f; f(current()); },
     signInGoogle: () => become('newcomer'),
     signIn: () => become('newcomer'), signUp: () => become('newcomer'), resetPassword: async () => {},
     signOut: () => become('visitor'),
@@ -51,12 +54,24 @@ export function createStore() {
     async setMembership(id, status, reply) { Object.assign(memberships.find(x => x.id === id), { status, reply }); },
     async setComment(id, status) { comments.find(x => x.id === id).status = status; },
     people: async id => people[id] || '',
+    pendingParts: () => copy(parts.filter(p => p.status === 'pending')),
+    parts: (id, uid) => copy({ going: parts.filter(p => p.tripId === id && p.status === 'approved'), own: parts.find(p => p.tripId === id && p.uid === uid) }),
+    async askTrip(p) { parts.push({ ...p, id: `${p.tripId}_${p.uid}`, status: 'pending', requestedAt: Date.now() }); },
+    async setPart(id, status) { parts.find(p => p.id === id).status = status; },
+    async deletePart(id) { parts = parts.filter(p => p.id !== id); },
+    admins: () => copy(admins),
+    async addAdmin(uid, d) { admins.push({ ...d, id: uid }); },
+    async removeAdmin(uid) { admins = admins.filter(a => a.id !== uid); },
+    photos: async id => copy(photos.filter(p => p.tripId === id)),
+    photoFile: async id => photos.find(p => p.id === id)?.data || '',
+    async addPhoto(p) { photos.push({ ...p, id: `n${++n}`, createdAt: Date.now() + n }); },
+    async deletePhoto(id) { photos = photos.filter(p => p.id !== id); },
     async saveTrip(id, trip, names) {
       const key = id || `t${++n}`;
       id ? Object.assign(trips.find(x => x.id === id), trip) : trips.push({ ...trip, id: key });
       if (names !== undefined) people[key] = names;
     },
     async importTrips(list) { for (const { people: names, ...t } of list) { trips.push(t); people[t.id] = names || ''; } },
-    async deleteTrip(id) { trips.splice(trips.findIndex(x => x.id === id), 1); comments = comments.filter(x => x.tripId !== id); },
+    async deleteTrip(id) { trips.splice(trips.findIndex(x => x.id === id), 1); comments = comments.filter(x => x.tripId !== id); photos = photos.filter(p => p.tripId !== id); parts = parts.filter(p => p.tripId !== id); },
   };
 }

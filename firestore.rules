@@ -19,10 +19,17 @@ service cloud.firestore {
     }
     function text(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
 
-    // Admins are added by hand in the Firebase console. The app can never create one.
+    // The first admin was added by hand in the Firebase console. Admins can add others,
+    // but nobody can remove themselves, so there is always at least one.
     match /admins/{uid} {
-      allow get: if signedIn() && request.auth.uid == uid;
-      allow list, write: if false;
+      allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['name', 'email'])
+        && text(request.resource.data.name, 1, 80)
+        && text(request.resource.data.email, 0, 200);
+      allow update: if false;
+      allow delete: if isAdmin() && request.auth.uid != uid;
     }
 
     // Everyone can read trips; only admins change them.
@@ -42,6 +49,32 @@ service cloud.firestore {
       allow read: if isAdmin() || approvedIn('hike') || approvedIn('bike');
       allow delete: if isAdmin();
       allow create, update: if isAdmin() && text(request.resource.data.names, 0, 1000);
+    }
+
+    // Photos: only approved members of either group and admins see them. Members add them to
+    // trips of their own group. "photos" has the small preview, "photoFiles" the large picture.
+    match /photos/{id} {
+      allow read: if isAdmin() || approvedIn('hike') || approvedIn('bike');
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid', 'tripId', 'group', 'name', 'thumb', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && text(request.resource.data.thumb, 1, 100000)
+        && approvedIn(request.resource.data.group)
+        && membership(request.resource.data.group).name == request.resource.data.name
+        && trip(request.resource.data.tripId).group == request.resource.data.group;
+      allow update: if false;
+      allow delete: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+    }
+    match /photoFiles/{id} {
+      allow read: if isAdmin() || approvedIn('hike') || approvedIn('bike');
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid', 'data'])
+        && request.resource.data.uid == request.auth.uid
+        && text(request.resource.data.data, 1, 900000)
+        && getAfter(/databases/$(database)/documents/photos/$(id)).data.uid == request.auth.uid;
+      allow update: if false;
+      allow delete: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
     }
 
     // A request to join. The document id is "<uid>_<group>", so one per person and group.
@@ -89,6 +122,29 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
         && request.resource.data.status in ['approved', 'declined'];
       allow delete: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+    }
+
+    // Members ask to take part in a planned trip; admins decide. The id is "<tripId>_<uid>".
+    match /participations/{id} {
+      allow read: if isAdmin()
+        || (signedIn() && resource.data.uid == request.auth.uid)
+        || (resource.data.status == 'approved' && (approvedIn('hike') || approvedIn('bike')));
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid', 'tripId', 'group', 'name', 'note', 'status', 'requestedAt'])
+        && request.resource.data.uid == request.auth.uid
+        && id == request.resource.data.tripId + '_' + request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.requestedAt == request.time
+        && text(request.resource.data.note, 0, 1000)
+        && approvedIn(request.resource.data.group)
+        && membership(request.resource.data.group).name == request.resource.data.name
+        && trip(request.resource.data.tripId).group == request.resource.data.group
+        && trip(request.resource.data.tripId).status == 'planned';
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status in ['approved', 'declined'];
+      allow delete: if isAdmin()
+        || (signedIn() && resource.data.uid == request.auth.uid && resource.data.status != 'declined');
     }
   }
 }
