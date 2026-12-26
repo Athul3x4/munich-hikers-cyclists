@@ -297,7 +297,7 @@ async function adminPage() {
 function tripForm(t) {
   const v = t || { group: last, status: 'planned', difficulty: '' };
   const opt = (o, cur) => Object.entries(o).map(([k, l]) => html`<option value="${k}" ${k === cur && new Raw('selected')}>${l}</option>`);
-  const field = (n, label, type = 'text', extra = '') => html`<div><label for="t-${n}">${label}</label><input id="t-${n}" name="${n}" type="${type}" value="${v[n] ?? ''}" ${new Raw(extra)}></div>`;
+  const field = (n, label, type = 'text', extra = '') => html`<div><label for="t-${n}">${label}</label><input id="t-${n}" name="${n}" type="${type}" value="${n === 'year' && !v[n] ? '' : v[n] ?? ''}" ${new Raw(extra)}></div>`;
   return html`<form data-form="trip" data-id="${t?.id || ''}" class="grid"><h2>${t ? 'Edit trip' : 'Add a trip'}</h2>
     <div><label for="t-group">Group</label><select id="t-group" name="group">${opt({ hike: 'Hiking', bike: 'Cycling' }, v.group)}</select></div>
     <div><label for="t-status">Show under</label><select id="t-status" name="status">${opt({ planned: 'Plans', past: 'Past trips' }, v.status)}</select></div>

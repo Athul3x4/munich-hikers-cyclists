@@ -70,7 +70,7 @@ Insurance: Choose one that covers trekking up to 6,000 m.
 Sleeping: Simple teahouses along the whole route. Bring a warm sleeping bag and a down jacket.` },
 { id: '2026-herzogstand', rev: 1,
   group: 'hike', status: 'past', title: 'Herzogstand and Heimgarten', region: 'Walchensee, Bavaria, Germany',
-  startDate: '2026-10-11', endDate: '2026-10-11', year: 0, dateNote: '', spots: 0, main: false,
+  startDate: '2026-10-11', endDate: '2026-10-11', dateNote: '', spots: 0, main: false,
   distanceKm: 14, ascentM: 1100, difficulty: 'medium',
   summary: `The classic ridge walk between two summits in the Bavarian Prealps, with Walchensee on one side and Kochelsee on the other.`,
   plan: `Round trip from Walchensee
