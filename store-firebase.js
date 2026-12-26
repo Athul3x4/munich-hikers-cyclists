@@ -106,7 +106,8 @@ export function createStore(config) {
       try {
         for (let i = 0; i < n; i++) {
           const piece = fb.doc(db, 'photos', id, 'chunks', String(i).padStart(3, '0')); sent.push(piece);
-          await fb.setDoc(piece, { data: fb.Bytes.fromUint8Array(data.slice(i * size, (i + 1) * size)) });
+          await Promise.race([fb.setDoc(piece, { data: fb.Bytes.fromUint8Array(data.slice(i * size, (i + 1) * size)) }),
+            new Promise((_, no) => setTimeout(() => no(Object.assign(new Error('upload too slow'), { code: 'upload/slow' })), 90000))]);
           onProgress?.((i + 1) / n);
         }
         await fb.setDoc(ref('photos', id), { ...p, createdAt: fb.serverTimestamp() });

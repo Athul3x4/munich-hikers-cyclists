@@ -82,4 +82,5 @@ Shortcut: The Herzogstand cable car saves most of the climb.
 Food: Herzogstandhaus and Heimgartenhütte. Check their opening days.
 Getting there: Train to Kochel, then the bus to the Herzogstandbahn stop.
 Best time: May to October, on a weekday if possible.` },
+{ id: '2026-everest', rev: 2, title: 'Everest Base Camp', links: 'https://www.instagram.com/reel/DZVmGnvtmmI/' },
 ];

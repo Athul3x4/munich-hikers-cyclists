@@ -59,6 +59,8 @@ const ERR = {
   'video/browser': 'This browser cannot prepare videos. Use an up-to-date Chrome.',
   'video/long': 'This video is too long. Trim it to 2 minutes and try again.',
   'video/unreadable': 'This video could not be opened. Try an MP4 file.',
+  'video/stuck': 'This phone could not prepare the video. Update Chrome, or try a shorter clip.',
+  'upload/slow': 'The upload stopped. Check your connection and try again.',
   'resource-exhausted': 'The free Firebase limit for today or for storage is used up.',
   unavailable: 'No connection. Check your internet and try again.',
 };
@@ -184,8 +186,9 @@ async function tripPage(id) {
         : mine.some(m => m.status === 'approved') && html`<form data-form="askTrip" data-id="${t.id}" class="stack">${!past && !user.admin && html`<label for="pn">Note for the organisers (optional)</label><textarea id="pn" name="note" rows="2" maxlength="1000"></textarea>`}
           <button class="btn">${past ? 'I was on this trip' : user.admin ? 'I am coming' : 'Ask to take part'}</button>${!user.admin && html`<p class="help">An admin confirms it before your name appears.</p>`}</form>`}</section>`}
       ${dayPlan(t)}${tipList(t)}
-      ${(pics.length > 0 || inside) && html`<section class="photos"><h2>Photos and videos</h2>
-        ${pics.length > 0 ? html`<ul>${pics.map((p, i) => html`<li><button data-act="photo" data-id="${i}" ${p.secs && new Raw('class="film"')} aria-label="${p.secs ? 'Play video' : 'Open photo'}, ${i + 1} of ${pics.length}"><img src="${p.thumb}" alt="" loading="lazy">${p.secs && html`<span>${clock(p.secs)}</span>`}</button></li>`)}</ul>` : html`<p class="empty">Nothing here yet.</p>`}
+      ${(pics.length > 0 || inside || t.links) && html`<section class="photos"><h2>Photos and videos</h2>
+        ${pics.length > 0 ? html`<ul>${pics.map((p, i) => html`<li><button data-act="photo" data-id="${i}" ${p.secs && new Raw('class="film"')} aria-label="${p.secs ? 'Play video' : 'Open photo'}, ${i + 1} of ${pics.length}"><img src="${p.thumb}" alt="" loading="lazy">${p.secs && html`<span>${clock(p.secs)}</span>`}</button></li>`)}</ul>` : !t.links && html`<p class="empty">Nothing here yet.</p>`}
+        ${links(t).length > 0 && html`<p class="row">${links(t).map(u => html`<a class="btn quiet" href="${u}" target="_blank" rel="noopener noreferrer">Watch on ${siteName(u)}</a>`)}</p>`}
         ${inside && (isMember(t.group) ? html`<label class="btn quiet pick">${user.admin ? 'Add photos or videos' : 'Add photos'}<input type="file" id="addphotos" data-id="${t.id}" accept="${user.admin ? 'image/*,video/*' : 'image/*'}" multiple></label>
             <p class="help" id="photohelp" role="status">Everyone can see them, visitors to this site too.${user.admin && ' Videos can be up to 2 minutes long.'}</p>` : html`<p class="help">Members of the ${G.tab.toLowerCase()} group can add photos.</p>`)}</section>`}
       ${past && html`<section class="insights"><h2>Insights from participants</h2>
@@ -284,13 +287,13 @@ async function adminPage() {
           ${isAdmin(m.uid) ? html`<span class="help">Admin</span>` : html`<span class="acts"><button class="link" data-act="makeAdmin" data-id="${m.id}" data-sure="Give full admin access?">Make admin</button><button class="link" data-act="removeMember" data-id="${m.id}" data-sure="Remove from group?">Remove</button></span>`}</li>`)}</ul>`; })}
       ${all.some(m => m.status === 'declined') && html`<h2>Declined requests</h2><ul class="rows">${all.filter(m => m.status === 'declined').map(m => html`<li><span><strong>${m.name}</strong> <span class="chip ${m.group}">${GROUPS[m.group].tab}</span><br><span class="help">${m.email}</span></span>
           <button class="link" data-act="approveMember" data-id="${m.id}">Approve after all</button></li>`)}</ul>`}`,
-    trips: () => ui.edit !== null ? tripForm(list.find(t => t.id === ui.edit)) : html`${fresh.length > 0 && html`<div class="note"><header><strong>New trip details are ready</strong></header><p>${fresh.map(u => u.title).join(', ')}</p><button class="btn" data-act="loadUpdates">Load them</button></div>`}<p><button class="btn" data-act="edit" data-id="">Add a trip</button></p>
+    trips: () => ui.edit !== null ? tripForm(list.find(t => t.id === ui.edit)) : html`${fresh.length > 0 && html`<div class="note"><header><strong>New trip details are ready</strong></header><p>${[...new Set(fresh.map(u => u.title))].join(', ')}</p><button class="btn" data-act="loadUpdates">Load them</button></div>`}<p><button class="btn" data-act="edit" data-id="">Add a trip</button></p>
       ${!list.length && html`<label for="import">Or load your trip file (trips.json)</label><input id="import" type="file">`}
       <ul class="rows">${[...list].sort(byDate(-1)).map(t => html`<li><span><a href="#trip-${t.id}"><strong>${t.title}</strong></a> <span class="chip ${t.group}">${GROUPS[t.group].tab}</span><br>
         <span class="help">${dates(t)}, ${t.status === 'past' ? 'past trip' : 'planned'}${t.status === 'planned' && t.endDate && t.endDate < todayISO() ? '. The date has passed, so mark it as done to collect insights.' : ''}</span></span>
         <span class="acts">${t.status === 'planned' && html`<button class="link" data-act="done" data-id="${t.id}">Mark as done</button>`}<button class="link" data-act="edit" data-id="${t.id}">Edit</button></span></li>`)}</ul>`,
   };
-  return html`<div class="wrap page"><h1>Admin</h1><div class="switch" role="group" aria-label="Admin sections">${tab('requests', 'Requests', reqs.length + parts.length)}${tab('comments', 'Comments', pend.length)}${tab('members', 'Members')}${tab('trips', 'Trips', fresh.length)}</div>
+  return html`<div class="wrap page"><h1>Admin</h1><div class="switch" role="group" aria-label="Admin sections">${tab('requests', 'Requests', reqs.length + parts.length)}${tab('comments', 'Comments', pend.length)}${tab('members', 'Members')}${tab('trips', 'Trips', new Set(fresh.map(u => u.id)).size)}</div>
     <div class="adminbody">${views[ui.admin]()}</div></div>`;
 }
 
@@ -311,6 +314,7 @@ function tripForm(t) {
     <div class="full"><label for="t-summary">Description</label><textarea id="t-summary" name="summary" rows="6" maxlength="4000">${v.summary}</textarea></div>
     <div class="full"><label for="t-plan">Day-by-day plan (optional)</label><textarea id="t-plan" name="plan" rows="8" maxlength="8000" aria-describedby="planhelp">${v.plan}</textarea>
       <p class="help" id="planhelp">Leave an empty line between days. Line 1 is the title, line 2 the distance and climbing, then the text. A line such as "Profile: La Fouly 1610, Champex-Lac 1466" draws the heights.</p></div>
+    <div class="full"><label for="t-links">Links to videos on Instagram or YouTube (one per line)</label><textarea id="t-links" name="links" rows="2" maxlength="1500">${v.links || ''}</textarea></div>
     <div class="full"><label for="t-tips">Good to know (optional)</label><textarea id="t-tips" name="tips" rows="4" maxlength="4000" aria-describedby="tipshelp">${v.tips}</textarea><p class="help" id="tipshelp">One tip per line, such as "Beds: Book early".</p></div>
     <label class="check full"><input type="checkbox" name="main" ${v.main && new Raw('checked')}> Main plan of the year, shown at the top of its tab</label>
     <div class="row full"><button class="btn">Save trip</button><button type="button" class="btn quiet" data-act="cancelEdit">Cancel</button>
@@ -361,6 +365,8 @@ async function refreshUser(u) {
 const reloadMine = async () => { mine = await store.myMemberships(user.uid); await render(); };
 
 /* ---------- photos ---------- */
+const links = t => String(t.links || '').split(/\s+/).filter(u => /^https:\/\/[^\s/]+\./.test(u));
+const siteName = u => { const h = new URL(u).hostname.replace(/^(www|m)\./, ''); return { 'instagram.com': 'Instagram', 'youtube.com': 'YouTube', 'youtu.be': 'YouTube', 'facebook.com': 'Facebook', 'komoot.com': 'Komoot' }[h] || h; };
 // Pictures are made smaller on the phone before they are sent. Redrawing them also drops the hidden location data.
 async function shrink(file) {
   let img;
@@ -380,7 +386,7 @@ async function shrink(file) {
 const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 async function addPhotos(input) {
   const files = [...input.files], t = trips.find(x => x.id === input.dataset.id), label = input.parentElement;
-  const say = text => { const h = $('#photohelp'); if (h && location.hash === `#trip-${t.id}`) h.textContent = text; };
+  const say = text => { const h = $('#photohelp'); if (h && location.hash === `#trip-${t.id}` && h.textContent !== text) h.textContent = text; };
   const base = { tripId: t.id, group: t.group, uid: user.uid, public: true };
   let done = 0, silent = 0; const bad = [];
   label.classList.add('off');
@@ -395,7 +401,7 @@ async function addPhotos(input) {
           if (!user.admin) { bad.push('Only admins can add videos.'); continue; }
           say(`${nth}Preparing the video. Keep this page open.`);
           const { convertVideo } = await import('./vendor/video.js');
-          const { silent: mute, mime, ...v } = await convertVideo(f, { maxSeconds: 120, maxBytes: 14e6, onProgress: p => say(`${nth}Preparing the video, ${Math.round(p * 100)}%. Keep this page open.`) });
+          const { silent: mute, mime, ...v } = await convertVideo(f, { maxSeconds: 120, maxBytes: 14e6, onProgress: (p, slow) => say(`${nth}Preparing the video, ${Math.round(p * 100)}%. ${slow ? 'This phone needs the slower way, about as long as the video itself. ' : ''}Keep this page open.`) });
           await store.addVideo({ ...base, ...v, secs: Math.max(1, v.secs) }, p => say(`${nth}Uploading the video, ${Math.round(p * 100)}%. Keep this page open.`));
           if (mute) silent++;
         } else {
@@ -450,14 +456,15 @@ const ACT = {
   async okPart(id) { await store.setPart(id, 'approved'); toast('Confirmed for the trip'); await render(); },
   async noPart(id) { await store.setPart(id, 'declined'); toast('Request declined'); await render(); },
   async loadUpdates() {
-    const list = await loadTrips(); let n = 0;
+    const now = Object.fromEntries((await loadTrips()).map(t => [t.id, t])), touched = new Set();
     for (const { id, ...u } of UPDATES) {
-      const { id: _, ...old } = list.find(t => t.id === id) || {};
+      const { id: _, ...old } = now[id] || {};
+      if (u.links && old.links) u.links = [...new Set(`${old.links} ${u.links}`.split(/\s+/))].join('\n');
       if ((old.rev || 0) >= u.rev) continue;
       const kept = old.startDate ? { startDate: old.startDate, endDate: old.endDate } : {};
-      await store.saveTrip(id, { ...old, ...u, ...kept }); n++;
+      now[id] = { ...old, ...u, ...kept }; await store.saveTrip(id, now[id]); touched.add(id);
     }
-    trips = null; toast(`${plural(n, 'trip')} loaded`); await render();
+    trips = null; toast(`${plural(touched.size, 'trip')} loaded`); await render();
   },
   photo: i => showPhoto(+i),
   closePhoto: () => $('#viewer').close(),
