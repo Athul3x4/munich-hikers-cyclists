@@ -71,7 +71,8 @@ export function createStore() {
     async deletePhoto(id) { photos = photos.filter(p => p.id !== id); },
     async saveTrip(id, trip) {
       const key = id || `t${++n}`;
-      id ? Object.assign(trips.find(x => x.id === id), trip) : trips.push({ ...trip, id: key });
+      const old = trips.find(x => x.id === key);
+      old ? Object.assign(old, trip) : trips.push({ ...trip, id: key });
     },
     async importTrips(list) { for (const { people, ...t } of list) trips.push(t); },
     async deleteTrip(id) { trips.splice(trips.findIndex(x => x.id === id), 1); comments = comments.filter(x => x.tripId !== id); photos = photos.filter(p => p.tripId !== id); parts = parts.filter(p => p.tripId !== id); },

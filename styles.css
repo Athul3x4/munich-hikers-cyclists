@@ -53,7 +53,7 @@ dt{color:var(--soft)}dd{margin:0}.data dd{font:500 22px/1.3 var(--serif)}small{d
 .plan ol{list-style:none;margin:16px 0;padding:0}.plan li{display:grid;gap:12px 48px;padding-block:24px;border-top:1px solid var(--line)}.plan h3 span{display:block;color:var(--accent);font:600 16px/1.6 Figtree,sans-serif}.plan h3{margin-bottom:6px}
 @media(min-width:800px){.plan li{grid-template-columns:1fr 1fr;align-items:center}}
 .profile{width:100%;max-width:520px;height:auto;overflow:visible}.area{fill:var(--accent);opacity:.13}.line{fill:none;stroke:var(--accent);stroke-width:2}.profile circle{fill:var(--bg);stroke:var(--accent);stroke-width:2}
-.profile text{font:600 13px Figtree,sans-serif;fill:var(--ink)}.profile .m{font-weight:400;fill:var(--soft)}
+.profile text{font:600 13px Figtree,sans-serif;fill:var(--ink)}.profile .m{font-weight:400;fill:var(--soft)}.profile.whole{max-width:none;margin-top:18px}.whole circle{stroke-width:2.5}.profile.whole text{font-size:17px}@media(max-width:600px){.profile.whole text{font-size:27px}}
 .tips dl{margin:14px 0 0}.tips dl div{border-top:1px solid var(--line);padding-block:12px}.tips dt{font-weight:600;color:var(--ink)}
 @media(min-width:700px){.tips dl div{display:grid;grid-template-columns:150px 1fr}}
 .note{background:var(--panel);padding:18px 20px;border-radius:9px;margin-block:14px;max-width:760px}.note header{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;margin-bottom:8px}.note p:last-child{margin-bottom:0}

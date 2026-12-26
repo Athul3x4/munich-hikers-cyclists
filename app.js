@@ -1,5 +1,6 @@
 import { site, firebaseConfig, forceDemo } from './config.js';
 import SCENES from './scenes.js';
+import UPDATES from './trip-updates.js';
 
 /* ---------- helpers ---------- */
 class Raw { constructor(s) { this.s = s; } }
@@ -14,7 +15,7 @@ const fmt = (d, o) => new Intl.DateTimeFormat('en-GB', o).format(d);
 const paras = s => String(s || '').split(/\n{2,}/).map(p => html`<p>${p}</p>`);
 
 function dates(t) {
-  if (!t.startDate) return 'Date to be decided';
+  if (!t.startDate) return t.status === 'past' ? 'Date to follow' : 'Date to be decided';
   const a = parse(t.startDate), b = parse(t.endDate || t.startDate);
   const full = { day: 'numeric', month: 'long', year: 'numeric' };
   if (+a === +b) return fmt(a, full);
@@ -23,7 +24,7 @@ function dates(t) {
   return `${fmt(a, start)} to ${fmt(b, full)}`;
 }
 const days = t => t.startDate ? Math.round((parse(t.endDate || t.startDate) - parse(t.startDate)) / 864e5) + 1 : 0;
-const yearOf = t => t.startDate ? +t.startDate.slice(0, 4) : site.planYear;
+const yearOf = t => t.startDate ? +t.startDate.slice(0, 4) : +t.year || site.planYear;
 const todayISO = () => fmt(new Date(), { year: 'numeric', month: '2-digit', day: '2-digit' }).split('/').reverse().join('-');
 
 const GROUPS = {
@@ -79,25 +80,40 @@ function dayPlan(t) {
   });
   if (!stages.length) return '';
   const all = stages.flatMap(x => x.points.map(q => q[1])), lo = Math.min(...all) - 250, hi = Math.max(...all);
-  return html`<section class="plan"><h2>Day by day</h2><ol>${stages.map((x, i) => html`<li><div><h3><span>Day ${i + 1}</span> ${x.title}</h3><p class="help">${x.facts}</p><p>${x.text}</p></div>
+  return html`<section class="plan"><h2>${stages.length > 1 ? 'Day by day' : 'The route'}</h2>${stages.length > 4 && overview(stages)}<ol>${stages.map((x, i) => html`<li><div><h3>${stages.length > 1 && html`<span>Day ${i + 1}</span>`} ${x.title}</h3><p class="help">${x.facts}</p><p>${x.text}</p></div>
     ${x.points.length > 1 && profile(x.points, lo, hi)}</li>`)}</ol>
     ${all.length > 0 && html`<p class="help">The drawings show the heights of the main points. Distances between them are not to scale.</p>`}</section>`;
+}
+// The whole trek in one line: a dot for every night, a label for the start and the highest point.
+function overview(stages) {
+  const pts = []; stages.forEach(s => s.points.forEach((p, i) => { if (i || !pts.length) pts.push({ n: p[0], m: p[1], night: i === s.points.length - 1 }); }));
+  if (pts.length < 5) return '';
+  const W = 720, H = 250, ms = pts.map(p => p.m), hi = Math.max(...ms), lo = Math.min(...ms) - (hi - Math.min(...ms)) * .15;
+  const x = i => 8 + i * (W - 16) / (pts.length - 1), y = m => 72 + (hi - m) / (hi - lo) * (H - 72), top = ms.indexOf(hi);
+  const label = (i, a) => { const ly = a === 'start' ? Math.min(...ms.slice(0, 5).map(y)) : y(pts[i].m); return html`<text x="${a === 'start' ? 0 : x(i)}" y="${ly - 44}" text-anchor="${a}">${pts[i].n}</text><text class="m" x="${a === 'start' ? 0 : x(i)}" y="${ly - 15}" text-anchor="${a}">${num(pts[i].m)} m</text>`; };
+  const d = 'M' + pts.map((p, i) => `${x(i).toFixed(1)} ${y(p.m).toFixed(1)}`).join('L');
+  return html`<svg class="profile whole" viewBox="0 0 ${W} ${H}" role="img" aria-label="Heights of the whole trek, from ${num(pts[0].m)} metres to ${num(hi)} metres at ${pts[top].n}">
+    <path class="area" d="${d}V${H}H${x(0)}Z"/><path class="line" d="${d}"/>${pts.map((p, i) => p.night && html`<circle cx="${x(i)}" cy="${y(p.m)}" r="5"/>`)}${label(0, 'start')}${label(top, 'middle')}</svg>
+    <p class="help">Each dot is a night.</p>`;
 }
 function profile(points, lo, hi) {
   const W = 360, H = 170, x = i => 6 + i * (W - 12) / (points.length - 1), y = m => 48 + (hi - m) / (hi - lo) * (H - 48);
   let d = `M${x(0)} ${y(points[0][1])}`;
+  const up = Math.max(0, Math.floor(Math.min(...points.map(p => y(p[1]))) - 46));   // no empty sky above a low stage
   for (let i = 1; i < points.length; i++) { const c = (x(i - 1) + x(i)) / 2; d += `C${c} ${y(points[i - 1][1])} ${c} ${y(points[i][1])} ${x(i)} ${y(points[i][1])}`; }
-  return html`<svg class="profile" viewBox="0 0 ${W} ${H}" role="img" aria-label="${points.map(p => `${p[0]} ${num(p[1])} metres`).join(', ')}">
+  return html`<svg class="profile" viewBox="0 ${up} ${W} ${H - up}" role="img" aria-label="${points.map(p => `${p[0]} ${num(p[1])} metres`).join(', ')}">
     <path class="area" d="${d}V${H}H${x(0)}Z"/><path class="line" d="${d}"/>
     ${points.map(([n, m], i) => { const a = i === 0 ? 'start' : i === points.length - 1 ? 'end' : 'middle', tx = i === 0 ? 0 : i === points.length - 1 ? W : x(i);
       // After a steep descent the line would cross a label above the last point, so it goes below.
-      const under = i > 0 && i === points.length - 1 && points[i - 1][1] - m > 500, ty = y(m) + (under ? 20 : -28);
+      const under = i === 0 ? y(m) - y(points[1][1]) > 60 : i === points.length - 1 && points[i - 1][1] - m > 500, ty = y(m) + (under ? 20 : -28);
       return html`<circle cx="${x(i)}" cy="${y(m)}" r="4"/><text x="${tx}" y="${ty}" text-anchor="${a}">${n}</text><text class="m" x="${tx}" y="${ty + 16}" text-anchor="${a}">${num(m)} m</text>`; })}</svg>`;
 }
 const tipList = t => t.tips && html`<section class="tips"><h2>Good to know</h2><dl>${t.tips.split('\n').filter(l => l.trim()).map(l => { const i = l.indexOf(':');
   return html`<div><dt>${i > 0 ? l.slice(0, i) : ''}</dt><dd>${l.slice(i + 1).trim()}</dd></div>`; })}</dl></section>`;
 
-const byDate = dir => (a, b) => dir * String(a.startDate || '9999').localeCompare(String(b.startDate || '9999'));
+// Without a date a trip comes last in its year.
+const sortKey = (t, dir) => t.startDate || yearOf(t) + (dir > 0 ? '-99' : '-00');
+const byDate = dir => (a, b) => dir * sortKey(a, dir).localeCompare(sortKey(b, dir));
 function byYear(list) {
   const out = new Map();
   for (const t of list) { const y = yearOf(t); out.has(y) ? out.get(y).push(t) : out.set(y, [t]); }
@@ -155,8 +171,8 @@ async function tripPage(id) {
       <h1>${t.title}</h1><p>${t.region}</p></div></section>
     <div class="wrap page trip"><div class="about">
       <dl class="data"><div><dt>When</dt><dd>${dates(t)}${t.dateNote && html`<small>${t.dateNote}</small>`}</dd></div>
-        ${t.distanceKm > 0 && html`<div><dt>Distance</dt><dd>${!past && 'About '}${num(t.distanceKm)} km</dd></div>`}
-        ${t.ascentM > 0 && html`<div><dt>Climbing</dt><dd>${!past && 'About '}${num(t.ascentM)} m</dd></div>`}
+        ${t.distanceKm > 0 && html`<div><dt>Distance</dt><dd>${(!past || t.plan) && 'About '}${num(t.distanceKm)} km</dd></div>`}
+        ${t.ascentM > 0 && html`<div><dt>Climbing</dt><dd>${(!past || t.plan) && 'About '}${num(t.ascentM)} m</dd></div>`}
         ${t.difficulty && html`<div><dt>Level</dt><dd>${LEVEL[t.difficulty]}</dd></div>`}
         ${t.spots > 0 && (!past || inside) && html`<div><dt>${past ? 'Took part' : 'Places'}</dt><dd>${t.spots}</dd></div>`}</dl>
       <div class="prose">${paras(t.summary)}</div>
@@ -245,6 +261,7 @@ async function adminPage() {
   waiting = reqs.length + pend.length + parts.length;
   const title = id => list.find(t => t.id === id)?.title;
   const tab = (k, label, n) => html`<button data-act="tab" data-id="${k}" aria-pressed="${ui.admin === k}">${label}${n > 0 && html` <b class="count">${n}</b>`}</button>`;
+  const fresh = UPDATES.filter(u => (list.find(t => t.id === u.id)?.rev || 0) < u.rev);
   const views = {
     requests: () => html`${parts.length > 0 && html`<h2>Taking part in a trip</h2>${parts.map(p => html`<article class="note"><header><strong>${p.name}</strong> <span class="chip ${p.group}">${GROUPS[p.group].tab}</span></header>
         <p>${list.find(t => t.id === p.tripId)?.status === 'past' ? 'Was on' : 'Wants to come on'} <a href="#trip-${p.tripId}">${title(p.tripId) || 'a deleted trip'}</a>.</p>${paras(p.note)}
@@ -267,13 +284,13 @@ async function adminPage() {
           ${isAdmin(m.uid) ? html`<span class="help">Admin</span>` : html`<span class="acts"><button class="link" data-act="makeAdmin" data-id="${m.id}" data-sure="Give full admin access?">Make admin</button><button class="link" data-act="removeMember" data-id="${m.id}" data-sure="Remove from group?">Remove</button></span>`}</li>`)}</ul>`; })}
       ${all.some(m => m.status === 'declined') && html`<h2>Declined requests</h2><ul class="rows">${all.filter(m => m.status === 'declined').map(m => html`<li><span><strong>${m.name}</strong> <span class="chip ${m.group}">${GROUPS[m.group].tab}</span><br><span class="help">${m.email}</span></span>
           <button class="link" data-act="approveMember" data-id="${m.id}">Approve after all</button></li>`)}</ul>`}`,
-    trips: () => ui.edit !== null ? tripForm(list.find(t => t.id === ui.edit)) : html`<p><button class="btn" data-act="edit" data-id="">Add a trip</button></p>
+    trips: () => ui.edit !== null ? tripForm(list.find(t => t.id === ui.edit)) : html`${fresh.length > 0 && html`<div class="note"><header><strong>New trip details are ready</strong></header><p>${fresh.map(u => u.title).join(', ')}</p><button class="btn" data-act="loadUpdates">Load them</button></div>`}<p><button class="btn" data-act="edit" data-id="">Add a trip</button></p>
       ${!list.length && html`<label for="import">Or load your trip file (trips.json)</label><input id="import" type="file">`}
       <ul class="rows">${[...list].sort(byDate(-1)).map(t => html`<li><span><a href="#trip-${t.id}"><strong>${t.title}</strong></a> <span class="chip ${t.group}">${GROUPS[t.group].tab}</span><br>
         <span class="help">${dates(t)}, ${t.status === 'past' ? 'past trip' : 'planned'}${t.status === 'planned' && t.endDate && t.endDate < todayISO() ? '. The date has passed, so mark it as done to collect insights.' : ''}</span></span>
         <span class="acts">${t.status === 'planned' && html`<button class="link" data-act="done" data-id="${t.id}">Mark as done</button>`}<button class="link" data-act="edit" data-id="${t.id}">Edit</button></span></li>`)}</ul>`,
   };
-  return html`<div class="wrap page"><h1>Admin</h1><div class="switch" role="group" aria-label="Admin sections">${tab('requests', 'Requests', reqs.length + parts.length)}${tab('comments', 'Comments', pend.length)}${tab('members', 'Members')}${tab('trips', 'Trips')}</div>
+  return html`<div class="wrap page"><h1>Admin</h1><div class="switch" role="group" aria-label="Admin sections">${tab('requests', 'Requests', reqs.length + parts.length)}${tab('comments', 'Comments', pend.length)}${tab('members', 'Members')}${tab('trips', 'Trips', fresh.length)}</div>
     <div class="adminbody">${views[ui.admin]()}</div></div>`;
 }
 
@@ -285,7 +302,8 @@ function tripForm(t) {
     <div><label for="t-group">Group</label><select id="t-group" name="group">${opt({ hike: 'Hiking', bike: 'Cycling' }, v.group)}</select></div>
     <div><label for="t-status">Show under</label><select id="t-status" name="status">${opt({ planned: 'Plans', past: 'Past trips' }, v.status)}</select></div>
     ${field('title', 'Title', 'text', 'required maxlength="120"')}${field('region', 'Region', 'text', 'maxlength="120"')}
-    ${field('startDate', 'First day', 'date', 'required')}${field('endDate', 'Last day', 'date')}
+    ${field('startDate', 'First day (can be added later)', 'date')}${field('endDate', 'Last day', 'date')}
+    ${field('year', 'Year, if there is no date yet', 'number', 'min="1990" max="2100" inputmode="numeric"')}
     ${field('dateNote', 'Note on the dates', 'text', 'maxlength="120"')}
     ${field('distanceKm', 'Distance in km', 'number', 'min="0" step="any" inputmode="decimal"')}${field('ascentM', 'Climbing in metres', 'number', 'min="0" inputmode="numeric"')}
     <div><label for="t-difficulty">Level</label><select id="t-difficulty" name="difficulty">${opt(LEVEL, v.difficulty)}</select></div>
@@ -431,6 +449,16 @@ const ACT = {
   async dropPart(id) { await store.deletePart(id); toast('Removed from the trip'); await render(); },
   async okPart(id) { await store.setPart(id, 'approved'); toast('Confirmed for the trip'); await render(); },
   async noPart(id) { await store.setPart(id, 'declined'); toast('Request declined'); await render(); },
+  async loadUpdates() {
+    const list = await loadTrips(); let n = 0;
+    for (const { id, ...u } of UPDATES) {
+      const { id: _, ...old } = list.find(t => t.id === id) || {};
+      if ((old.rev || 0) >= u.rev) continue;
+      const kept = old.startDate ? { startDate: old.startDate, endDate: old.endDate } : {};
+      await store.saveTrip(id, { ...old, ...u, ...kept }); n++;
+    }
+    trips = null; toast(`${plural(n, 'trip')} loaded`); await render();
+  },
   photo: i => showPhoto(+i),
   closePhoto: () => $('#viewer').close(),
   async delPhoto(id) { const v = shots.find(p => p.id === id).secs; await store.deletePhoto(id, v); $('#viewer').close(); toast(v ? 'Video deleted' : 'Photo deleted'); await render(); },
@@ -470,8 +498,11 @@ const FORM = {
   async trip(d, form) {
     d.endDate ||= d.startDate;
     if (d.endDate < d.startDate) return toast('The last day is before the first day.');
-    for (const k of ['distanceKm', 'ascentM', 'spots']) d[k] = Number(d[k]) || 0;
-    const t = d;
+    if (!d.startDate && !d.year) return toast('Enter the first day, or at least the year.');
+    if (!d.startDate) d.endDate = '';
+    for (const k of ['distanceKm', 'ascentM', 'spots', 'year']) d[k] = Number(d[k]) || 0;
+    const t = d, old = trips.find(x => x.id === form.dataset.id);
+    if (old?.rev) t.rev = old.rev;
     t.title = t.title.trim(); t.main = 'main' in d;
     await store.saveTrip(form.dataset.id, t);
     trips = null; ui.edit = null; toast('Trip saved'); await render(true);

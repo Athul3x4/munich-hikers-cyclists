@@ -1,6 +1,6 @@
 // Network first, so a new deploy shows at once; the saved copy is used offline.
-const CACHE = 'shell-v5';
-const SHELL = ['./', 'styles.css', 'app.js', 'config.js', 'store-firebase.js', 'store-demo.js', 'demo-trips.js', 'ridges.js', 'scenes.js', 'vendor/firebase.js',
+const CACHE = 'shell-v6';
+const SHELL = ['./', 'styles.css', 'app.js', 'config.js', 'store-firebase.js', 'store-demo.js', 'demo-trips.js', 'trip-updates.js', 'ridges.js', 'scenes.js', 'vendor/firebase.js',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/logo.svg',
   'fonts/figtree-latin-400-normal.woff2', 'fonts/figtree-latin-600-normal.woff2', 'fonts/newsreader-latin-500-normal.woff2'];
 
