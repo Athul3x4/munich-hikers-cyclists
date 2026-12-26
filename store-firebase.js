@@ -47,8 +47,19 @@ export function createStore(config) {
       ]);
       return [...new Map([...open, ...own].map(c => [c.id, c])).values()];
     },
-    addComment: c => fb.addDoc(col('comments'), { ...c, status: 'pending', createdAt: fb.serverTimestamp() }),
-    deleteComment: id => fb.deleteDoc(ref('comments', id)),
+    // Comments are public, so the name is kept in a document that only members can read.
+    async addComment({ name, ...c }) {
+      const batch = fb.writeBatch(db), id = fb.doc(col('comments')).id;
+      batch.set(ref('comments', id), { ...c, status: 'pending', createdAt: fb.serverTimestamp() });
+      batch.set(ref('commentNames', id), { uid: c.uid, tripId: c.tripId, name });
+      await batch.commit();
+    },
+    async commentNames(tripId) { return Object.fromEntries((await (tripId ? find('commentNames', ['tripId', tripId]) : find('commentNames'))).map(c => [c.id, c.name])); },
+    async deleteComment(id) {
+      const batch = fb.writeBatch(db);
+      batch.delete(ref('comments', id)); batch.delete(ref('commentNames', id));
+      await batch.commit();
+    },
 
     myMemberships: uid => find('memberships', ['uid', uid]),
     async requestMembership(groups, data) {
@@ -70,10 +81,6 @@ export function createStore(config) {
     pendingComments: () => find('comments', ['status', 'pending']),
     setMembership: (id, status, reply) => fb.updateDoc(ref('memberships', id), { status, reply }),
     setComment: (id, status) => fb.updateDoc(ref('comments', id), { status }),
-    async people(id) {
-      const d = await fb.getDoc(ref('tripPeople', id));
-      return d.exists() ? d.data().names : '';
-    },
     pendingParts: () => find('participations', ['status', 'pending']),
     async parts(tripId, uid) {
       const [ok, own] = await Promise.all([find('participations', ['tripId', tripId], ['status', 'approved']), find('participations', ['tripId', tripId], ['uid', uid])]);
@@ -85,7 +92,7 @@ export function createStore(config) {
     admins: () => find('admins'),
     addAdmin: (uid, { name, email }) => fb.setDoc(ref('admins', uid), { name, email }),
     removeAdmin: uid => fb.deleteDoc(ref('admins', uid)),
-    photos: tripId => find('photos', ['tripId', tripId]),
+    photos: (tripId, inside) => find('photos', ['tripId', tripId], ...(inside ? [] : [['public', true]])),
     async photoFile(id) { const d = await fb.getDoc(ref('photoFiles', id)); return d.exists() ? d.data().data : ''; },
     async addPhoto({ data, ...p }) {
       const batch = fb.writeBatch(db), id = fb.doc(col('photos')).id;
@@ -93,36 +100,47 @@ export function createStore(config) {
       batch.set(ref('photoFiles', id), { uid: p.uid, data });
       await batch.commit();
     },
-    async deletePhoto(id) {
+    // A Firestore document holds at most 1 MB, so a video is stored in pieces. The entry comes last, so a broken upload never shows.
+    async addVideo({ data, ...p }, onProgress) {
+      const id = fb.doc(col('photos')).id, size = 950000, n = Math.ceil(data.length / size), sent = [];
+      try {
+        for (let i = 0; i < n; i++) {
+          const piece = fb.doc(db, 'photos', id, 'chunks', String(i).padStart(3, '0')); sent.push(piece);
+          await fb.setDoc(piece, { data: fb.Bytes.fromUint8Array(data.slice(i * size, (i + 1) * size)) });
+          onProgress?.((i + 1) / n);
+        }
+        await fb.setDoc(ref('photos', id), { ...p, createdAt: fb.serverTimestamp() });
+      } catch (e) { sent.forEach(x => fb.deleteDoc(x).catch(() => {})); throw e; }
+    },
+    async videoFile(id) {
+      const s = await fb.getDocs(fb.collection(db, 'photos', id, 'chunks'));
+      return new Blob(s.docs.map(d => d.data().data.toUint8Array()), { type: 'video/mp4' });
+    },
+    setPhotoPublic: (id, on) => fb.updateDoc(ref('photos', id), { public: on, name: fb.deleteField() }),
+    async deletePhoto(id, video) {
+      if (video) for (const d of (await fb.getDocs(fb.collection(db, 'photos', id, 'chunks'))).docs) await fb.deleteDoc(d.ref);
       const batch = fb.writeBatch(db);
-      batch.delete(ref('photos', id)); batch.delete(ref('photoFiles', id));
+      batch.delete(ref('photos', id)); if (!video) batch.delete(ref('photoFiles', id));
       await batch.commit();
     },
-    // Names live in their own document, because trips are public and names are not.
-    async saveTrip(id, trip, people) {
-      const batch = fb.writeBatch(db), key = id || fb.doc(col('trips')).id;
-      batch.set(ref('trips', key), trip);
-      if (people !== undefined) batch.set(ref('tripPeople', key), { names: people });
-      await batch.commit();
-    },
+    saveTrip: (id, trip) => id ? fb.setDoc(ref('trips', id), trip) : fb.addDoc(col('trips'), trip),
     async importTrips(list) {
       for (let i = 0; i < list.length; i += 200) {
         const batch = fb.writeBatch(db);
         for (const { id, people, ...trip } of list.slice(i, i + 200)) {
-          batch.set(ref('trips', id), trip);
-          batch.set(ref('tripPeople', id), { names: people || '' });
+          batch.set(ref('trips', id), trip);   // names in the file are left out
         }
         await batch.commit();
       }
     },
     async deleteTrip(id) {
       const linked = await find('comments', ['tripId', id]);
-      for (let i = 0; i < linked.length; i += 400) {
+      for (let i = 0; i < linked.length; i += 200) {
         const batch = fb.writeBatch(db);
-        linked.slice(i, i + 400).forEach(c => batch.delete(ref('comments', c.id)));
+        linked.slice(i, i + 200).forEach(c => { batch.delete(ref('comments', c.id)); batch.delete(ref('commentNames', c.id)); });
         await batch.commit();
       }
-      for (const p of await find('photos', ['tripId', id])) await this.deletePhoto(p.id);
+      for (const p of await find('photos', ['tripId', id])) await this.deletePhoto(p.id, p.secs);
       for (const p of await find('participations', ['tripId', id])) await this.deletePart(p.id);
       await fb.deleteDoc(ref('tripPeople', id));
       await fb.deleteDoc(ref('trips', id));

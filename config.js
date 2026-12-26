@@ -1,6 +1,6 @@
 // Everything you are likely to change lives here.
 export const site = {
-  name: 'Munich Hikers & Cyclists',
+  name: 'Munich Cyclists & Hikers',
   planYear: 2027,
   // Links in the footer. Fill these in before going public; an empty one is not shown.
   legalNoticeUrl: '',   // Impressum

@@ -1,8 +1,8 @@
 // Sample data held in memory, with the same functions as store-firebase.js.
 import source from './demo-trips.js';
 
-const trips = structuredClone(source), people = {};
-for (const t of trips) { people[t.id] = t.people || ''; delete t.people; }
+const trips = structuredClone(source);
+for (const t of trips) delete t.people;
 
 const day = 864e5, now = Date.now();
 let comments = [
@@ -40,7 +40,7 @@ export function createStore() {
     signIn: () => become('newcomer'), signUp: () => become('newcomer'), resetPassword: async () => {},
     signOut: () => become('visitor'),
     trips: () => copy(trips),
-    comments: (id, uid) => copy(comments.filter(x => x.tripId === id && (x.status === 'approved' || x.uid === uid))),
+    comments: (id, uid) => copy(comments.filter(x => x.tripId === id && (x.status === 'approved' || x.uid === uid)).map(({ name, ...c }) => c)),
     async addComment(x) { comments.push({ ...x, id: `n${++n}`, status: 'pending', createdAt: Date.now() }); },
     async deleteComment(id) { comments = comments.filter(x => x.id !== id); },
     myMemberships: uid => copy(memberships.filter(x => x.uid === uid)),
@@ -53,7 +53,7 @@ export function createStore() {
     pendingComments: () => copy(comments.filter(x => x.status === 'pending')),
     async setMembership(id, status, reply) { Object.assign(memberships.find(x => x.id === id), { status, reply }); },
     async setComment(id, status) { comments.find(x => x.id === id).status = status; },
-    people: async id => people[id] || '',
+    commentNames: async () => Object.fromEntries(comments.map(c => [c.id, c.name])),
     pendingParts: () => copy(parts.filter(p => p.status === 'pending')),
     parts: (id, uid) => copy({ going: parts.filter(p => p.tripId === id && p.status === 'approved'), own: parts.find(p => p.tripId === id && p.uid === uid) }),
     async askTrip(p) { parts.push({ ...p, id: `${p.tripId}_${p.uid}`, status: 'pending', requestedAt: Date.now() }); },
@@ -62,16 +62,18 @@ export function createStore() {
     admins: () => copy(admins),
     async addAdmin(uid, d) { admins.push({ ...d, id: uid }); },
     async removeAdmin(uid) { admins = admins.filter(a => a.id !== uid); },
-    photos: async id => copy(photos.filter(p => p.tripId === id)),
+    photos: async (id, inside) => copy(photos.filter(p => p.tripId === id && (inside || p.public))),
     photoFile: async id => photos.find(p => p.id === id)?.data || '',
     async addPhoto(p) { photos.push({ ...p, id: `n${++n}`, createdAt: Date.now() + n }); },
+    async addVideo(p, f) { f?.(1); await this.addPhoto(p); },
+    videoFile: async id => new Blob([photos.find(p => p.id === id).data], { type: 'video/mp4' }),
+    async setPhotoPublic(id, on) { photos.find(p => p.id === id).public = on; },
     async deletePhoto(id) { photos = photos.filter(p => p.id !== id); },
-    async saveTrip(id, trip, names) {
+    async saveTrip(id, trip) {
       const key = id || `t${++n}`;
       id ? Object.assign(trips.find(x => x.id === id), trip) : trips.push({ ...trip, id: key });
-      if (names !== undefined) people[key] = names;
     },
-    async importTrips(list) { for (const { people: names, ...t } of list) { trips.push(t); people[t.id] = names || ''; } },
+    async importTrips(list) { for (const { people, ...t } of list) trips.push(t); },
     async deleteTrip(id) { trips.splice(trips.findIndex(x => x.id === id), 1); comments = comments.filter(x => x.tripId !== id); photos = photos.filter(p => p.tripId !== id); parts = parts.filter(p => p.tripId !== id); },
   };
 }
