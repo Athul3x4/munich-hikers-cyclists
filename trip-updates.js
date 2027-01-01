@@ -83,4 +83,30 @@ Food: Herzogstandhaus and Heimgartenhütte. Check their opening days.
 Getting there: Train to Kochel, then the bus to the Herzogstandbahn stop.
 Best time: May to October, on a weekday if possible.` },
 { id: '2026-everest', rev: 2, title: 'Everest Base Camp', links: 'https://www.instagram.com/reel/DZVmGnvtmmI/' },
+{ id: '2027-mont-blanc', rev: 1, newDates: true,
+  title: 'Mont Blanc: Courmayeur to Chamonix', startDate: '2027-07-09', endDate: '2027-07-11', dateNote: 'Waiting for final confirmation',
+  summary: `Three countries on foot in three days. We start in Italy, cross the Grand Col Ferret into Switzerland and finish over the Col de Balme in France.
+
+We walk from Friday 9 to Sunday 11 July and travel home on Monday 12 July. Two short rides, at the start of day 1 and day 3, skip the valley sections, so each day stays between about 11 and 16 km.`,
+  plan: `Courmayeur to La Fouly
+Friday 9 July, Italy to Switzerland, about 15 km, 860 m up, 900 m down, 5 to 6 hours
+Take the Val Ferret bus from Courmayeur to the end of the road at Arnouva. Climb past Rifugio Elena, with the Pré-de-Bar glacier and the Grandes Jorasses in view, to the Grand Col Ferret on the border. Walk down the grassy Swiss side past the La Peule farm to La Fouly for the night.
+Profile: Arnouva 1769, Rifugio Elena 2062, Grand Col Ferret 2537, La Fouly 1610
+
+La Fouly to Champex-Lac
+Saturday 10 July, Switzerland, about 15 km, 420 m up, 4.5 to 5.5 hours
+The easiest day. Follow the Dranse through pine forest, meadows and the timber hamlets of Praz-de-Fort and Issert, then climb steadily through the woods to the lake at Champex, where we spend the night.
+Profile: La Fouly 1610, Praz-de-Fort 1151, Champex-Lac 1466
+
+Trient to Chamonix
+Sunday 11 July, Switzerland to France, 11 to 12.5 km, 870 to 965 m up, 790 to 840 m down, 5 to 5.5 hours
+A taxi van takes us from Champex to Trient at 07:30. Climb through larch forest and open pasture to the Col de Balme, where the Mont Blanc massif and the Chamonix valley open up ahead. Walk down to Le Tour, or take the gondola to save your knees, then the bus or the Mont-Blanc Express train to Chamonix for the night.
+Profile: Trient 1297, Col de Balme 2203, Le Tour 1453`,
+  tips: `Getting there: Travel to Courmayeur on Thursday 8 or Friday 9 July. If you come on Thursday, you spend one extra night there.
+Getting home: Bus from Chamonix back to Courmayeur on Monday 12 July, then home.
+Nights: 9 July La Fouly, 10 July Champex, 11 July Chamonix.
+Bookings: Beds first, the taxi van by May and the bus back in June.
+Money: Bring euros for Italy and France, and Swiss francs for buses and cafés in Switzerland.
+Documents: Carry your passport or national ID card. Check visa rules if you travel on a non-EU passport.
+Buses: Check the 2027 summer timetables before the trip.` },
 ];

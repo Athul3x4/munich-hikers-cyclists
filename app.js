@@ -457,11 +457,11 @@ const ACT = {
   async noPart(id) { await store.setPart(id, 'declined'); toast('Request declined'); await render(); },
   async loadUpdates() {
     const now = Object.fromEntries((await loadTrips()).map(t => [t.id, t])), touched = new Set();
-    for (const { id, ...u } of UPDATES) {
+    for (const { id, newDates, ...u } of UPDATES) {
       const { id: _, ...old } = now[id] || {};
       if (u.links && old.links) u.links = [...new Set(`${old.links} ${u.links}`.split(/\s+/))].join('\n');
       if ((old.rev || 0) >= u.rev) continue;
-      const kept = old.startDate ? { startDate: old.startDate, endDate: old.endDate } : {};
+      const kept = old.startDate && !newDates ? { startDate: old.startDate, endDate: old.endDate } : {};
       now[id] = { ...old, ...u, ...kept }; await store.saveTrip(id, now[id]); touched.add(id);
     }
     trips = null; toast(`${plural(touched.size, 'trip')} loaded`); await render();
