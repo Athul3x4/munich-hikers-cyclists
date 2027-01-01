@@ -109,4 +109,31 @@ Bookings: Beds first, the taxi van by May and the bus back in June.
 Money: Bring euros for Italy and France, and Swiss francs for buses and cafés in Switzerland.
 Documents: Carry your passport or national ID card. Check visa rules if you travel on a non-EU passport.
 Buses: Check the 2027 summer timetables before the trip.` },
+{ id: '2027-june-ride', rev: 1,
+  title: 'Five Rivers Cycle Route', region: 'Regensburg, Nuremberg and Amberg, Bavaria',
+  distanceKm: 295, ascentM: 570, difficulty: 'easy',
+  routeUrl: 'https://www.outdooractive.com/en/route/cycling/bayerischer-wald/five-rivers-cycle-route-official-version-/113255835/',
+  summary: `A loop from Regensburg along the Danube, Altmühl, Pegnitz, Vils and Naab, with the old Ludwig canal in between. Mostly flat and away from traffic.
+
+The official route has five stages. We ride it in four days, from Friday to Monday, by joining the first two.`,
+  plan: `Regensburg to Berching
+Friday 11 June, about 83 km
+Follow the Danube past Bad Abbach to Kelheim, where the Liberation Hall stands above the town. Then turn into the Altmühl valley by way of Riedenburg, Dietfurt and Beilngries to the walled old town of Berching.
+
+Berching to Nuremberg
+Saturday 12 June, about 73 km
+On the gravel towpaths of the old Ludwig canal by way of Neumarkt to Nuremberg.
+
+Nuremberg to Amberg
+Sunday 13 June, about 75 km
+Up the Pegnitz valley through Lauf and Hersbruck. The only real hills come near Neukirchen, where the route crosses the European watershed. Then past Sulzbach-Rosenberg to Amberg.
+
+Amberg to Regensburg
+Monday 14 June, about 64 km
+Along the Vils, partly on a former railway line, to the artists' village of Kallmünz. From there the Naab leads back to the Danube and Regensburg.`,
+  tips: `Getting there: Train or car to Regensburg. Check in advance whether your train takes bikes.
+Bike: Much of the route is gravel, so choose a touring, gravel or trekking bike.
+Shorter options: There are stations in Neumarkt, Nuremberg, Lauf, Hersbruck, Sulzbach-Rosenberg and Amberg if you want to join late or leave early.
+Nights: Berching, Nuremberg and Amberg. Book early for a June weekend.
+Longest day: The first one, about 83 km.` },
 ];

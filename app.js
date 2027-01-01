@@ -178,6 +178,7 @@ async function tripPage(id) {
         ${t.difficulty && html`<div><dt>Level</dt><dd>${LEVEL[t.difficulty]}</dd></div>`}
         ${t.spots > 0 && (!past || inside) && html`<div><dt>${past ? 'Took part' : 'Places'}</dt><dd>${t.spots}</dd></div>`}</dl>
       <div class="prose">${paras(t.summary)}</div>
+      ${/^https:\/\//.test(t.routeUrl || '') && html`<p><a href="${t.routeUrl}" target="_blank" rel="noopener noreferrer">See the map on ${siteName(t.routeUrl)}</a></p>`}
       ${!past && !inside && html`<a class="btn" href="#join-${t.id}">Ask to take part</a>`}
       ${user?.admin && html`<div class="row manage"><button class="btn quiet" data-act="edit" data-id="${t.id}">Edit trip</button><button class="link" data-act="delTrip" data-id="${t.id}" data-sure="Delete trip, comments, photos and videos?">Delete trip</button></div>`}</div>
       ${inside && html`<section class="part"><h2>${past ? 'Who was there' : 'Who is coming'}</h2>
@@ -314,6 +315,7 @@ function tripForm(t) {
     <div class="full"><label for="t-summary">Description</label><textarea id="t-summary" name="summary" rows="6" maxlength="4000">${v.summary}</textarea></div>
     <div class="full"><label for="t-plan">Day-by-day plan (optional)</label><textarea id="t-plan" name="plan" rows="8" maxlength="8000" aria-describedby="planhelp">${v.plan}</textarea>
       <p class="help" id="planhelp">Leave an empty line between days. Line 1 is the title, line 2 the distance and climbing, then the text. A line such as "Profile: La Fouly 1610, Champex-Lac 1466" draws the heights.</p></div>
+    <div class="full"><label for="t-route">Link to a route map, for example Komoot or Outdooractive</label><input id="t-route" name="routeUrl" type="url" maxlength="500" value="${v.routeUrl || ''}"></div>
     <div class="full"><label for="t-links">Links to videos on Instagram or YouTube (one per line)</label><textarea id="t-links" name="links" rows="2" maxlength="1500">${v.links || ''}</textarea></div>
     <div class="full"><label for="t-tips">Good to know (optional)</label><textarea id="t-tips" name="tips" rows="4" maxlength="4000" aria-describedby="tipshelp">${v.tips}</textarea><p class="help" id="tipshelp">One tip per line, such as "Beds: Book early".</p></div>
     <label class="check full"><input type="checkbox" name="main" ${v.main && new Raw('checked')}> Main plan of the year, shown at the top of its tab</label>
@@ -366,7 +368,7 @@ const reloadMine = async () => { mine = await store.myMemberships(user.uid); awa
 
 /* ---------- photos ---------- */
 const links = t => String(t.links || '').split(/\s+/).filter(u => /^https:\/\/[^\s/]+\./.test(u));
-const siteName = u => { const h = new URL(u).hostname.replace(/^(www|m)\./, ''); return { 'instagram.com': 'Instagram', 'youtube.com': 'YouTube', 'youtu.be': 'YouTube', 'facebook.com': 'Facebook', 'komoot.com': 'Komoot' }[h] || h; };
+const siteName = u => { const h = new URL(u).hostname.replace(/^(www|m)\./, ''); return { 'instagram.com': 'Instagram', 'youtube.com': 'YouTube', 'youtu.be': 'YouTube', 'facebook.com': 'Facebook', 'komoot.com': 'Komoot', 'outdooractive.com': 'Outdooractive', 'alltrails.com': 'AllTrails' }[h] || h; };
 // Pictures are made smaller on the phone before they are sent. Redrawing them also drops the hidden location data.
 async function shrink(file) {
   let img;
